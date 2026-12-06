@@ -47,8 +47,7 @@ pub fn estimate_pressure_at_altitude(alt: f64) -> f64 {
 }
 
 pub fn run_networked_kernel() -> Result<(), Box<dyn Error>> {
-    // Bind to 0.0.0.0 so we can deploy to the cloud (publicly accessible)
-    let port = std::env::var("PORT").unwrap_or_else(|_| "9000".to_string());
+    let port = std::env::var("PORT").unwrap_or_else(|_| "9001".to_string());
     let addr = format!("0.0.0.0:{}", port);
     let server = TcpListener::bind(&addr)?;
     
@@ -57,9 +56,24 @@ pub fn run_networked_kernel() -> Result<(), Box<dyn Error>> {
     println!("======================================================");
 
     for stream in server.incoming() {
-        let stream = stream?;
-        let mut websocket = accept(stream)?;
-        println!("🌐 Web Dashboard connected! Waiting for trigger...");
+        let stream = match stream {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("⚠️ Incoming connection error: {:?}", e);
+                continue;
+            }
+        };
+
+        // SAFELY accept the WebSocket handshake without letting bad connections crash the server!
+        let mut websocket = match accept(stream) {
+            Ok(ws) => ws,
+            Err(e) => {
+                eprintln!("⚠️ Web Check/Handshake bypassed: {:?}", e);
+                continue; // Skip this connection and keep waiting for real users!
+            }
+        };
+
+        println!("🌐 Real Web Dashboard connected! Waiting for trigger...");
 
         loop {
             match websocket.read_message() {
@@ -89,11 +103,10 @@ pub fn run_networked_kernel() -> Result<(), Box<dyn Error>> {
                                     Err(_) => break,
                                 };
 
-                                // --- PROGRESSIVE FAULT INJECTION ---
                                 if frame.time >= 15.0 && frame.time < 20.0 {
-                                    frame.pressure += 2000.0 * (frame.time - 14.0); // Slow Thermal Drift
+                                    frame.pressure += 2000.0 * (frame.time - 14.0);
                                 } else if frame.time >= 20.0 {
-                                    frame.pressure = 95000.0; // Hard Sensor Crash
+                                    frame.pressure = 95000.0;
                                 }
 
                                 let expected = estimate_pressure_at_altitude(frame.altitude);
@@ -120,7 +133,6 @@ pub fn run_networked_kernel() -> Result<(), Box<dyn Error>> {
                                 prev_alt = frame.altitude;
                                 prev_pres = frame.pressure;
 
-                                // Package the live frame into JSON
                                 let payload = json!({
                                     "time": frame.time,
                                     "altitude": frame.altitude,
@@ -130,9 +142,8 @@ pub fn run_networked_kernel() -> Result<(), Box<dyn Error>> {
                                     "status": status
                                 }).to_string();
 
-                                // Send telemetry directly to browser
                                 if websocket.write_message(Message::Text(payload)).is_err() {
-                                    println!("🔌 Browser disconnected.");
+                                    println!("🔌 Browser disconnected during simulation.");
                                     break;
                                 }
 
@@ -143,7 +154,7 @@ pub fn run_networked_kernel() -> Result<(), Box<dyn Error>> {
                     }
                 }
                 Err(_) => {
-                    println!("🔌 Connection closed.");
+                    println!("🔌 Connection closed by browser.");
                     break;
                 }
             }
