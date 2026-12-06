@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AURA // Mission Control Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    <!-- Include Chart.js for the live graph -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background-color: #0b0f19;
+            color: #f8fafc;
+            font-family: 'Space Grotesk', sans-serif;
+            padding: 40px;
+            display: flex;
+            justify-content: center;
+        }
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            background: #111827;
+            border: 2px solid #1f2937;
+            border-radius: 12px;
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #1f2937;
+            padding-bottom: 20px;
+        }
+        h1 { font-size: 24px; color: #38bdf8; text-transform: uppercase; }
+        
+        .controls { display: flex; gap: 15px; align-items: center; }
+        
+        .btn-launch {
+            background: #0284c7;
+            color: #ffffff;
+            border: none;
+            padding: 12px 28px;
+            font-size: 14px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: background 0.2s;
+        }
+        .btn-launch:hover { background: #0369a1; }
+        
+        .badge {
+            font-family: 'JetBrains Mono', monospace;
+            padding: 8px 16px;
+            border-radius: 4px;
+            background: #1e293b;
+            color: #94a3b8;
+            font-weight: bold;
+            font-size: 13px;
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+        }
+        .card {
+            background: #1f2937;
+            border: 1px solid #374151;
+            padding: 20px;
+            border-radius: 8px;
+        }
+        .card-label { font-size: 12px; color: #94a3b8; text-transform: uppercase; margin-bottom: 8px; }
+        .card-val { font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: bold; }
+        
+        .layout-main {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+            min-height: 350px;
+        }
+        .box {
+            background: #151f30;
+            border: 1px solid #1e293b;
+            border-radius: 8px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+        /* Make the graph box span across the bottom */
+        .graph-box {
+            grid-column: span 2;
+            background: #151f30;
+            border: 1px solid #1e293b;
+            border-radius: 8px;
+            padding: 20px;
+        }
+        .box-title { font-size: 14px; color: #94a3b8; text-transform: uppercase; margin-bottom: 15px; }
+        
+        .log-list {
+            flex-grow: 1;
+            overflow-y: auto;
+            max-height: 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .log-entry {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            padding: 10px 14px;
+            background: #0f172a;
+            border-radius: 4px;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .status-NORMAL { border-left: 4px solid #10b981; color: #10b981; }
+        .status-WARNING { border-left: 4px solid #f59e0b; color: #f59e0b; }
+        .status-CRITICAL { border-left: 4px solid #ef4444; color: #ef4444; }
+        .status-HEALED { border-left: 4px solid #a855f7; color: #a855f7; }
+        
+        .health-index {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 64px;
+            font-weight: bold;
+            color: #10b981;
+            text-align: center;
+            margin-top: auto;
+            margin-bottom: auto;
+        }
+        .health-sub { font-size: 13px; color: #94a3b8; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>Project AURA // Telemetry System</h1>
+            <div class="controls">
+                <button class="btn-launch" id="btn-launch">Launch Simulation</button>
+                <div class="badge" id="badge">DISCONNECTED</div>
+            </div>
+        </header>
+
+        <div class="grid">
+            <div class="card">
+                <div class="card-label">Time Elapsed</div>
+                <div class="card-val" id="val-time">T+0.0s</div>
+            </div>
+            <div class="card">
+                <div class="card-label">Barometric Altitude</div>
+                <div class="card-val" id="val-alt">0.00 km</div>
+            </div>
+            <div class="card">
+                <div class="card-label">Sensor Pressure</div>
+                <div class="card-val" id="val-pres">101,325 Pa</div>
+            </div>
+            <div class="card">
+                <div class="card-label">Z-Score (Drift)</div>
+                <div class="card-val" id="val-z">0.00 &sigma;</div>
+            </div>
+        </div>
+
+        <div class="layout-main">
+            <!-- Left: Text Logs -->
+            <div class="box">
+                <div class="box-title">Telemetry Stream Log</div>
+                <div class="log-list" id="log-list"></div>
+            </div>
+            <!-- Right: System Health -->
+            <div class="box">
+                <div class="box-title">System Health</div>
+                <div class="health-index" id="health-val">100%</div>
+                <div class="health-sub" id="health-sub">BASELINE STABLE</div>
+            </div>
+            <!-- Bottom: Live Graph -->
+            <div class="graph-box">
+                <div class="box-title">Live Pressure Tracking</div>
+                <canvas id="telemetryChart" height="60"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const badge = document.getElementById('badge');
+        const launchBtn = document.getElementById('btn-launch');
+        const logList = document.getElementById('log-list');
+        let ws;
+
+        // Initialize Chart.js
+        const ctx = document.getElementById('telemetryChart').getContext('2d');
+        const chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [], // Time values
+                datasets: [{
+                    label: 'Static Pressure (Pa)',
+                    borderColor: '#38bdf8',
+                    backgroundColor: 'rgba(56, 189, 248, 0.1)',
+                    data: [], // Pressure values
+                    fill: true,
+                    tension: 0.4,
+                    borderWidth: 2,
+                    pointRadius: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                animation: false, // Turn off animation for snappy real-time updates
+                scales: {
+                    x: { display: true, grid: { color: '#1f2937' }, ticks: { color: '#94a3b8' } },
+                    y: { display: true, grid: { color: '#1f2937' }, ticks: { color: '#94a3b8' } }
+                },
+                plugins: {
+                    legend: { labels: { color: '#94a3b8' } }
+                }
+            }
+        });
+
+        function connect() {
+            ws = new WebSocket('ws://127.0.0.1:9001');
+
+            ws.onopen = () => {
+                badge.innerText = "CONNECTED // BASELINE OK";
+                badge.style.color = "#10b981";
+            };
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                
+                // 1. Update Top Cards
+                document.getElementById('val-time').innerText = `T+${data.time.toFixed(1)}s`;
+                document.getElementById('val-alt').innerText = `${data.altitude.toFixed(2)} km`;
+                document.getElementById('val-pres').innerText = `${Math.round(data.pressure).toLocaleString()} Pa`;
+                document.getElementById('val-z').innerText = `${data.z_score.toFixed(2)} σ`;
+
+                // 2. Update Graph
+                chart.data.labels.push(`T+${data.time.toFixed(1)}`);
+                chart.data.datasets[0].data.push(data.pressure);
+                
+                // Keep only the last 40 data points on the graph so it scrolls smoothly
+                if (chart.data.labels.length > 40) {
+                    chart.data.labels.shift();
+                    chart.data.datasets[0].data.shift();
+                }
+                
+                // Change graph color if critical
+                if (data.status === 'CRITICAL') {
+                    chart.data.datasets[0].borderColor = '#ef4444'; // Red
+                    chart.data.datasets[0].backgroundColor = 'rgba(239, 68, 68, 0.1)';
+                } else if (data.status === 'HEALED') {
+                    chart.data.datasets[0].borderColor = '#a855f7'; // Purple
+                    chart.data.datasets[0].backgroundColor = 'rgba(168, 85, 247, 0.1)';
+                } else if (data.status === 'WARNING') {
+                    chart.data.datasets[0].borderColor = '#f59e0b'; // Yellow
+                    chart.data.datasets[0].backgroundColor = 'rgba(245, 158, 11, 0.1)';
+                }
+                chart.update();
+
+                // 3. Update Health Index
+                let healthVal = "100%";
+                let healthSub = "BASELINE STABLE";
+                let healthColor = "#10b981";
+
+                if (data.status === 'WARNING') {
+                    healthVal = "75%";
+                    healthSub = "SENSOR DRIFT FLAG";
+                    healthColor = "#f59e0b";
+                } else if (data.status === 'CRITICAL') {
+                    healthVal = "0%";
+                    healthSub = "SENSOR FAULT DETECTED";
+                    healthColor = "#ef4444";
+                } else if (data.status === 'HEALED') {
+                    healthVal = "92%";
+                    healthSub = "MODEL FUSION RUNNING";
+                    healthColor = "#a855f7";
+                }
+
+                document.getElementById('health-val').innerText = healthVal;
+                document.getElementById('health-val').style.color = healthColor;
+                document.getElementById('health-sub').innerText = healthSub;
+
+                // 4. Update Logs
+                const entry = document.createElement('div');
+                entry.className = `log-entry status-${data.status}`;
+                entry.innerHTML = `
+                    <span>T+${data.time.toFixed(1)}s</span>
+                    <span>Alt: ${data.altitude.toFixed(2)} km</span>
+                    <span>Pres: ${Math.round(data.pressure).toLocaleString()} Pa</span>
+                    <span>Z: ${data.z_score.toFixed(2)}σ</span>
+                    <strong>[${data.status}]</strong>
+                `;
+                logList.prepend(entry);
+            };
+
+            ws.onclose = () => {
+                badge.innerText = "DISCONNECTED";
+                badge.style.color = "#ef4444";
+                setTimeout(connect, 1000);
+            };
+        }
+
+        launchBtn.addEventListener('click', () => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                // Clear old logs and graph when restarting
+                logList.innerHTML = ''; 
+                chart.data.labels = [];
+                chart.data.datasets[0].data = [];
+                chart.data.datasets[0].borderColor = '#38bdf8'; // Reset to blue
+                chart.data.datasets[0].backgroundColor = 'rgba(56, 189, 248, 0.1)';
+                chart.update();
+                
+                // Trigger backend
+                ws.send("START_SIMULATION");
+            } else {
+                alert("Cannot start: No server connection.");
+            }
+        });
+
+        connect();
+    </script>
+</body>
+</html>
