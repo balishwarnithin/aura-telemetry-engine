@@ -2,7 +2,7 @@
 **High-Throughput Distributed Telemetry Ingestion & Autonomous Failover Engine**
 
 ## 🚀 Live Production Deployment
-**Live Web Dashboard:** aura-telemetry-engine.vercel.app
+**Live Web Dashboard:** https://aura-telemetry-engine.vercel.app
 
 > ⚡ **Cloud Spin-Up Note:** The backend is hosted on Render's free tier. If the service is idle, the initial container wake-up may take ~45–50 seconds. Once awake, telemetry streams at real-time speeds with zero latency.
 
