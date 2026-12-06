@@ -224,7 +224,8 @@
         });
 
         function connect() {
-            ws = new WebSocket('ws://127.0.0.1:9001');
+            ws = new WebSocket('wss://https://aura-telemetry-engine.onrender.com');
+
 
             ws.onopen = () => {
                 badge.innerText = "CONNECTED // BASELINE OK";
