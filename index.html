@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AURA // Mission Control Dashboard</title>
+    <title>Project AURA // Aerospace Telemetry Ingestion Deck</title>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
-    <!-- Include Chart.js for the live graph -->
+    <!-- Chart.js for real-time trajectory visualization -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -13,7 +13,7 @@
             background-color: #0b0f19;
             color: #f8fafc;
             font-family: 'Space Grotesk', sans-serif;
-            padding: 40px;
+            padding: 30px;
             display: flex;
             justify-content: center;
         }
@@ -23,133 +23,125 @@
             background: #111827;
             border: 2px solid #1f2937;
             border-radius: 12px;
-            padding: 30px;
+            padding: 24px;
             display: flex;
             flex-direction: column;
-            gap: 24px;
+            gap: 20px;
         }
         header {
             display: flex;
             justify-content: space-between;
             align-items: center;
             border-bottom: 2px solid #1f2937;
-            padding-bottom: 20px;
+            padding-bottom: 16px;
         }
-        h1 { font-size: 24px; color: #38bdf8; text-transform: uppercase; }
-        
-        .controls { display: flex; gap: 15px; align-items: center; }
-        
+        h1 { font-size: 22px; color: #38bdf8; text-transform: uppercase; letter-spacing: 1px; }
+        .controls { display: flex; gap: 12px; align-items: center; }
         .btn-launch {
             background: #0284c7;
             color: #ffffff;
             border: none;
-            padding: 12px 28px;
-            font-size: 14px;
+            padding: 10px 24px;
+            font-size: 13px;
             font-weight: bold;
             border-radius: 6px;
             cursor: pointer;
             text-transform: uppercase;
+            letter-spacing: 1px;
             transition: background 0.2s;
         }
         .btn-launch:hover { background: #0369a1; }
-        
         .badge {
             font-family: 'JetBrains Mono', monospace;
             padding: 8px 16px;
-            border-radius: 4px;
+            border-radius: 6px;
             background: #1e293b;
-            color: #94a3b8;
+            color: #f59e0b;
             font-weight: bold;
-            font-size: 13px;
+            font-size: 12px;
+            border: 1px solid #374151;
+            transition: all 0.3s ease;
         }
-        
         .grid {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
-            gap: 20px;
+            gap: 16px;
         }
         .card {
             background: #1f2937;
             border: 1px solid #374151;
-            padding: 20px;
+            padding: 16px;
             border-radius: 8px;
         }
-        .card-label { font-size: 12px; color: #94a3b8; text-transform: uppercase; margin-bottom: 8px; }
-        .card-val { font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: bold; }
-        
+        .card-label { font-size: 11px; color: #94a3b8; text-transform: uppercase; margin-bottom: 6px; }
+        .card-val { font-family: 'JetBrains Mono', monospace; font-size: 24px; font-weight: bold; }
         .layout-main {
             display: grid;
             grid-template-columns: 2fr 1fr;
-            gap: 20px;
-            min-height: 350px;
+            gap: 16px;
         }
         .box {
             background: #151f30;
             border: 1px solid #1e293b;
             border-radius: 8px;
-            padding: 20px;
+            padding: 16px;
             display: flex;
             flex-direction: column;
         }
-        /* Make the graph box span across the bottom */
         .graph-box {
             grid-column: span 2;
             background: #151f30;
             border: 1px solid #1e293b;
             border-radius: 8px;
-            padding: 20px;
+            padding: 16px;
         }
-        .box-title { font-size: 14px; color: #94a3b8; text-transform: uppercase; margin-bottom: 15px; }
-        
+        .box-title { font-size: 13px; color: #94a3b8; text-transform: uppercase; margin-bottom: 12px; }
         .log-list {
             flex-grow: 1;
             overflow-y: auto;
-            max-height: 300px;
+            max-height: 240px;
             display: flex;
             flex-direction: column;
-            gap: 8px;
+            gap: 6px;
         }
         .log-entry {
             font-family: 'JetBrains Mono', monospace;
-            font-size: 13px;
-            padding: 10px 14px;
+            font-size: 12px;
+            padding: 8px 12px;
             background: #0f172a;
             border-radius: 4px;
             display: flex;
             justify-content: space-between;
         }
-        
         .status-NORMAL { border-left: 4px solid #10b981; color: #10b981; }
         .status-WARNING { border-left: 4px solid #f59e0b; color: #f59e0b; }
         .status-CRITICAL { border-left: 4px solid #ef4444; color: #ef4444; }
         .status-HEALED { border-left: 4px solid #a855f7; color: #a855f7; }
-        
         .health-index {
             font-family: 'JetBrains Mono', monospace;
-            font-size: 64px;
+            font-size: 56px;
             font-weight: bold;
             color: #10b981;
             text-align: center;
-            margin-top: auto;
-            margin-bottom: auto;
+            margin: auto 0;
         }
-        .health-sub { font-size: 13px; color: #94a3b8; text-align: center; }
+        .health-sub { font-size: 12px; color: #94a3b8; text-align: center; }
     </style>
 </head>
 <body>
 
     <div class="container">
         <header>
-            <h1>Project AURA // Telemetry System</h1>
+            <h1>Project AURA // Nexora Flight Deck</h1>
             <div class="controls">
                 <button class="btn-launch" id="btn-launch">Launch Simulation</button>
-                <div class="badge" id="badge">DISCONNECTED</div>
+                <div class="badge" id="badge">CONNECTING...</div>
             </div>
         </header>
 
         <div class="grid">
             <div class="card">
-                <div class="card-label">Time Elapsed</div>
+                <div class="card-label">Elapsed Time</div>
                 <div class="card-val" id="val-time">T+0.0s</div>
             </div>
             <div class="card">
@@ -157,34 +149,30 @@
                 <div class="card-val" id="val-alt">0.00 km</div>
             </div>
             <div class="card">
-                <div class="card-label">Sensor Pressure</div>
+                <div class="card-label">Static Pressure</div>
                 <div class="card-val" id="val-pres">101,325 Pa</div>
             </div>
             <div class="card">
-                <div class="card-label">Z-Score (Drift)</div>
+                <div class="card-label">Variance Shift (Z-Score)</div>
                 <div class="card-val" id="val-z">0.00 &sigma;</div>
             </div>
         </div>
 
         <div class="layout-main">
-            <!-- Left: Text Logs -->
             <div class="box">
-                <div class="box-title">Telemetry Stream Log</div>
+                <div class="box-title">Autonomous Telemetry Log</div>
                 <div class="log-list" id="log-list"></div>
             </div>
-            <!-- Right: System Health -->
             <div class="box">
                 <div class="box-title">System Health</div>
                 <div class="health-index" id="health-val">100%</div>
                 <div class="health-sub" id="health-sub">BASELINE STABLE</div>
             </div>
-            <!-- Bottom: Live Graph -->
             <div class="graph-box">
-                <div class="box-title">Live Pressure Tracking</div>
+                <div class="box-title">Live Sensor Pressure & Fallback Trajectory</div>
                 <canvas id="telemetryChart" height="60"></canvas>
             </div>
         </div>
-
     </div>
 
     <script>
@@ -193,26 +181,26 @@
         const logList = document.getElementById('log-list');
         let ws;
 
-        // Initialize Chart.js
+        // Chart.js Configuration
         const ctx = document.getElementById('telemetryChart').getContext('2d');
         const chart = new Chart(ctx, {
             type: 'line',
             data: {
-                labels: [], // Time values
+                labels: [],
                 datasets: [{
-                    label: 'Static Pressure (Pa)',
+                    label: 'Pressure (Pa)',
                     borderColor: '#38bdf8',
                     backgroundColor: 'rgba(56, 189, 248, 0.1)',
-                    data: [], // Pressure values
+                    data: [],
                     fill: true,
-                    tension: 0.4,
+                    tension: 0.35,
                     borderWidth: 2,
                     pointRadius: 0
                 }]
             },
             options: {
                 responsive: true,
-                animation: false, // Turn off animation for snappy real-time updates
+                animation: false,
                 scales: {
                     x: { display: true, grid: { color: '#1f2937' }, ticks: { color: '#94a3b8' } },
                     y: { display: true, grid: { color: '#1f2937' }, ticks: { color: '#94a3b8' } }
@@ -224,70 +212,78 @@
         });
 
         function connect() {
-            ws = new WebSocket('wss://aura-telemetry-engine.onrender.com');
+            // Auto-detect environment: use local port 9001 if testing on localhost, otherwise connect to Render cloud URL
+            const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' || window.location.protocol === 'file:';
+            const wsUrl = isLocal ? 'ws://127.0.0.1:9001' : 'wss://aura-telemetry-engine.onrender.com';
 
+            badge.innerText = "CONNECTING (SERVER WAKING UP...)";
+            badge.style.color = "#f59e0b";
+            badge.style.borderColor = "#f59e0b";
+
+            ws = new WebSocket(wsUrl);
 
             ws.onopen = () => {
                 badge.innerText = "CONNECTED // BASELINE OK";
                 badge.style.color = "#10b981";
+                badge.style.borderColor = "#10b981";
             };
 
             ws.onmessage = (event) => {
                 const data = JSON.parse(event.data);
-                
-                // 1. Update Top Cards
+
+                // Update Metrics
                 document.getElementById('val-time').innerText = `T+${data.time.toFixed(1)}s`;
                 document.getElementById('val-alt').innerText = `${data.altitude.toFixed(2)} km`;
                 document.getElementById('val-pres').innerText = `${Math.round(data.pressure).toLocaleString()} Pa`;
                 document.getElementById('val-z').innerText = `${data.z_score.toFixed(2)} σ`;
 
-                // 2. Update Graph
+                // Update Real-Time Chart
                 chart.data.labels.push(`T+${data.time.toFixed(1)}`);
                 chart.data.datasets[0].data.push(data.pressure);
-                
-                // Keep only the last 40 data points on the graph so it scrolls smoothly
                 if (chart.data.labels.length > 40) {
                     chart.data.labels.shift();
                     chart.data.datasets[0].data.shift();
                 }
-                
-                // Change graph color if critical
+
+                // Dynamic Fault Color Updates
                 if (data.status === 'CRITICAL') {
-                    chart.data.datasets[0].borderColor = '#ef4444'; // Red
-                    chart.data.datasets[0].backgroundColor = 'rgba(239, 68, 68, 0.1)';
+                    chart.data.datasets[0].borderColor = '#ef4444';
+                    chart.data.datasets[0].backgroundColor = 'rgba(239, 68, 68, 0.15)';
                 } else if (data.status === 'HEALED') {
-                    chart.data.datasets[0].borderColor = '#a855f7'; // Purple
-                    chart.data.datasets[0].backgroundColor = 'rgba(168, 85, 247, 0.1)';
+                    chart.data.datasets[0].borderColor = '#a855f7';
+                    chart.data.datasets[0].backgroundColor = 'rgba(168, 85, 247, 0.15)';
                 } else if (data.status === 'WARNING') {
-                    chart.data.datasets[0].borderColor = '#f59e0b'; // Yellow
-                    chart.data.datasets[0].backgroundColor = 'rgba(245, 158, 11, 0.1)';
+                    chart.data.datasets[0].borderColor = '#f59e0b';
+                    chart.data.datasets[0].backgroundColor = 'rgba(245, 158, 11, 0.15)';
                 }
                 chart.update();
 
-                // 3. Update Health Index
+                // Update Health Index & Status
                 let healthVal = "100%";
                 let healthSub = "BASELINE STABLE";
                 let healthColor = "#10b981";
 
                 if (data.status === 'WARNING') {
                     healthVal = "75%";
-                    healthSub = "SENSOR DRIFT FLAG";
+                    healthSub = "THERMAL DRIFT FLAG";
                     healthColor = "#f59e0b";
                 } else if (data.status === 'CRITICAL') {
                     healthVal = "0%";
-                    healthSub = "SENSOR FAULT DETECTED";
+                    healthSub = "HARD SENSOR INVERSION";
                     healthColor = "#ef4444";
                 } else if (data.status === 'HEALED') {
                     healthVal = "92%";
-                    healthSub = "MODEL FUSION RUNNING";
+                    healthSub = "VIRTUAL MODEL FUSION ACTIVE";
                     healthColor = "#a855f7";
                 }
 
+                badge.innerText = `STATUS: ${data.status}`;
+                badge.style.color = healthColor;
                 document.getElementById('health-val').innerText = healthVal;
                 document.getElementById('health-val').style.color = healthColor;
                 document.getElementById('health-sub').innerText = healthSub;
 
-                // 4. Update Logs
+                // Prepend Log Entry
                 const entry = document.createElement('div');
                 entry.className = `log-entry status-${data.status}`;
                 entry.innerHTML = `
@@ -301,26 +297,25 @@
             };
 
             ws.onclose = () => {
-                badge.innerText = "DISCONNECTED";
-                badge.style.color = "#ef4444";
-                setTimeout(connect, 1000);
+                badge.innerText = "CONNECTING (SERVER WAKING UP...)";
+                badge.style.color = "#f59e0b";
+                badge.style.borderColor = "#f59e0b";
+                // Retries every 3 seconds automatically until Render's container finishes spinning up
+                setTimeout(connect, 3000);
             };
         }
 
         launchBtn.addEventListener('click', () => {
             if (ws && ws.readyState === WebSocket.OPEN) {
-                // Clear old logs and graph when restarting
-                logList.innerHTML = ''; 
+                logList.innerHTML = '';
                 chart.data.labels = [];
                 chart.data.datasets[0].data = [];
-                chart.data.datasets[0].borderColor = '#38bdf8'; // Reset to blue
+                chart.data.datasets[0].borderColor = '#38bdf8';
                 chart.data.datasets[0].backgroundColor = 'rgba(56, 189, 248, 0.1)';
                 chart.update();
-                
-                // Trigger backend
                 ws.send("START_SIMULATION");
             } else {
-                alert("Cannot start: No server connection.");
+                alert("Backend instance is still waking up. Please wait a few seconds until the badge turns green.");
             }
         });
 
