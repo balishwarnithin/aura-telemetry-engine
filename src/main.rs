@@ -1,6 +1,6 @@
 use std::error::Error;
 use std::fs::File;
-use std::net::TcpListener;
+use std::net::{TcpListener, TcpStream};
 use std::thread;
 use std::time::Duration;
 use serde::{Deserialize, Serialize};
@@ -46,117 +46,116 @@ pub fn estimate_pressure_at_altitude(alt: f64) -> f64 {
     101325.0 * (-0.12 * alt).exp()
 }
 
+fn handle_client(stream: TcpStream) {
+    let mut websocket = match accept(stream) {
+        Ok(ws) => ws,
+        Err(_) => return, // Gracefully drop automated cloud health check probes
+    };
+
+    println!("🌐 Dashboard connected over WebSocket!");
+
+    loop {
+        match websocket.read_message() {
+            Ok(msg) => {
+                if msg.is_text() {
+                    let text = msg.to_text().unwrap_or("");
+                    if text == "START_SIMULATION" {
+                        println!("🚀 Simulation triggered! Streaming telemetry...");
+
+                        let file = match File::open("spacex_data.csv") {
+                            Ok(f) => f,
+                            Err(e) => {
+                                eprintln!("❌ Failed to open spacex_data.csv: {:?}", e);
+                                break;
+                            }
+                        };
+
+                        let mut csv_reader = csv::Reader::from_reader(file);
+                        let mut stats = StreamingStats::new();
+                        let mut compromised = false;
+                        let mut prev_alt = 0.0;
+                        let mut prev_pres = 0.0;
+
+                        for result in csv_reader.deserialize() {
+                            let mut frame: TelemetryFrame = match result {
+                                Ok(f) => f,
+                                Err(_) => break,
+                            };
+
+                            if frame.time >= 15.0 && frame.time < 20.0 {
+                                frame.pressure += 2000.0 * (frame.time - 14.0);
+                            } else if frame.time >= 20.0 {
+                                frame.pressure = 95000.0;
+                            }
+
+                            let expected = estimate_pressure_at_altitude(frame.altitude);
+                            let deviation = frame.pressure - expected;
+                            let z = stats.z_score(deviation);
+
+                            if !compromised {
+                                stats.update(deviation);
+                            }
+
+                            let mut status = "NORMAL";
+                            if compromised {
+                                frame.pressure = expected;
+                                status = "HEALED";
+                            } else {
+                                let physics_fail = frame.altitude > prev_alt && frame.pressure > prev_pres;
+                                if z > 3.0 || physics_fail {
+                                    compromised = true;
+                                    status = "CRITICAL";
+                                } else if z > 1.5 {
+                                    status = "WARNING";
+                                }
+                            }
+                            prev_alt = frame.altitude;
+                            prev_pres = frame.pressure;
+
+                            let payload = json!({
+                                "time": frame.time,
+                                "altitude": frame.altitude,
+                                "velocity": frame.velocity,
+                                "pressure": frame.pressure,
+                                "z_score": z,
+                                "status": status
+                            }).to_string();
+
+                            if websocket.send(Message::Text(payload)).is_err() {
+                                println!("🔌 Client disconnected during simulation.");
+                                break;
+                            }
+
+                            thread::sleep(Duration::from_millis(300));
+                        }
+                        println!("🏁 Simulation completed.");
+                    }
+                }
+            }
+            Err(_) => break,
+        }
+    }
+}
+
 pub fn run_networked_kernel() -> Result<(), Box<dyn Error>> {
     let port = std::env::var("PORT").unwrap_or_else(|_| "9001".to_string());
     let addr = format!("0.0.0.0:{}", port);
     let server = TcpListener::bind(&addr)?;
     
     println!("======================================================");
-    println!("🛰️  [AURA KERNEL]: WEB HUB RUNNING ON {}", addr);
+    println!("🛰️  [AURA KERNEL]: MULTI-THREADED HUB RUNNING ON {}", addr);
     println!("======================================================");
 
     for stream in server.incoming() {
-        let stream = match stream {
-            Ok(s) => s,
-            Err(e) => {
-                eprintln!("⚠️ Incoming connection error: {:?}", e);
-                continue;
+        match stream {
+            Ok(stream) => {
+                // Spawn a dedicated thread per connection so health probes don't block clients
+                thread::spawn(move || {
+                    handle_client(stream);
+                });
             }
-        };
-
-        // SAFELY accept the WebSocket handshake without letting bad connections crash the server!
-        let mut websocket = match accept(stream) {
-            Ok(ws) => ws,
             Err(e) => {
-                eprintln!("⚠️ Web Check/Handshake bypassed: {:?}", e);
-                continue; // Skip this connection and keep waiting for real users!
-            }
-        };
-
-        println!("🌐 Real Web Dashboard connected! Waiting for trigger...");
-
-        loop {
-            match websocket.read_message() {
-                Ok(msg) => {
-                    if msg.is_text() {
-                        let text = msg.to_text().unwrap();
-                        if text == "START_SIMULATION" {
-                            println!("🚀 Simulation triggered! Streaming telemetry...");
-
-                            let file = match File::open("spacex_data.csv") {
-                                Ok(f) => f,
-                                Err(e) => {
-                                    eprintln!("❌ Failed to open spacex_data.csv: {:?}", e);
-                                    break;
-                                }
-                            };
-
-                            let mut csv_reader = csv::Reader::from_reader(file);
-                            let mut stats = StreamingStats::new();
-                            let mut compromised = false;
-                            let mut prev_alt = 0.0;
-                            let mut prev_pres = 0.0;
-
-                            for result in csv_reader.deserialize() {
-                                let mut frame: TelemetryFrame = match result {
-                                    Ok(f) => f,
-                                    Err(_) => break,
-                                };
-
-                                if frame.time >= 15.0 && frame.time < 20.0 {
-                                    frame.pressure += 2000.0 * (frame.time - 14.0);
-                                } else if frame.time >= 20.0 {
-                                    frame.pressure = 95000.0;
-                                }
-
-                                let expected = estimate_pressure_at_altitude(frame.altitude);
-                                let deviation = frame.pressure - expected;
-                                let z = stats.z_score(deviation);
-                                
-                                if !compromised {
-                                    stats.update(deviation);
-                                }
-
-                                let mut status = "NORMAL";
-                                if compromised {
-                                    frame.pressure = expected;
-                                    status = "HEALED";
-                                } else {
-                                    let physics_fail = frame.altitude > prev_alt && frame.pressure > prev_pres;
-                                    if z > 3.0 || physics_fail {
-                                        compromised = true;
-                                        status = "CRITICAL";
-                                    } else if z > 1.5 {
-                                        status = "WARNING";
-                                    }
-                                }
-                                prev_alt = frame.altitude;
-                                prev_pres = frame.pressure;
-
-                                let payload = json!({
-                                    "time": frame.time,
-                                    "altitude": frame.altitude,
-                                    "velocity": frame.velocity,
-                                    "pressure": frame.pressure,
-                                    "z_score": z,
-                                    "status": status
-                                }).to_string();
-
-                                if websocket.write_message(Message::Text(payload)).is_err() {
-                                    println!("🔌 Browser disconnected during simulation.");
-                                    break;
-                                }
-
-                                thread::sleep(Duration::from_millis(300));
-                            }
-                            println!("🏁 Simulation completed.");
-                        }
-                    }
-                }
-                Err(_) => {
-                    println!("🔌 Connection closed by browser.");
-                    break;
-                }
+                eprintln!("⚠️ Connection error: {:?}", e);
             }
         }
     }
